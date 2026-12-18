@@ -7,12 +7,15 @@ on:
         description: "Class year to search for"
         required: false
         default: "2027"
-  # Uncomment to also run automatically every weekday morning (13:00 UTC):
-  # schedule:
-  #   - cron: "0 13 * * 1-5"
+  # Runs automatically every weekday at about 8:17am Eastern (12:17/13:17 UTC
+  # depending on daylight saving). GitHub only runs schedules on the repo's
+  # default branch, so this file must be on that branch for it to fire.
+  schedule:
+    - cron: "17 13 * * 1-5"
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: update-tracker-${{ github.ref }}
@@ -42,7 +45,7 @@ jobs:
       - name: Run update
         env:
           CLASS_YEAR: ${{ github.event.inputs.class_year || '2027' }}
-        run: ib-tracker update --class-year "$CLASS_YEAR" | tee update_output.txt
+        run: ib-tracker update --class-year "$CLASS_YEAR" --digest new_openings.md | tee update_output.txt
 
       - name: Write run summary
         if: always()
@@ -54,6 +57,21 @@ jobs:
             cat update_output.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # GitHub emails you (and pushes to the GitHub mobile app) whenever an
+      # issue is opened on your own repo, so this is the "send me" step. No
+      # passwords or API keys needed. Make sure Settings > Notifications >
+      # Watching has Email checked on github.com.
+      - name: Send new openings as a GitHub issue
+        if: hashFiles('new_openings.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(grep -c '^- \[ \]' new_openings.md || true)
+          gh issue create \
+            --repo "${{ github.repository }}" \
+            --title "${count} new finance opening(s) — $(date -u +'%b %d, %Y')" \
+            --body-file new_openings.md
 
       - name: Commit tracker changes
         run: |

@@ -11,3 +11,4 @@ dist/
 # workflow commits updates to them after every run. Only the local-only
 # `check` command's seen-links cache is left untracked.
 ib_checker_seen.json
+new_openings.md

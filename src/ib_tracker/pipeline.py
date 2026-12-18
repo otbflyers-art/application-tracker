@@ -132,7 +132,13 @@ def run_check(cfg: Config, *, show_laterals: bool = False, stream=sys.stdout) ->
 # `update` — writes new openings into the Excel tracker workbook.
 # ══════════════════════════════════════════════════════════════════════════
 
-def run_update(cfg: Config, *, dry_run: bool = False, stream=sys.stdout) -> list[dict]:
+def run_update(
+    cfg: Config,
+    *,
+    dry_run: bool = False,
+    digest_path: Path | None = None,
+    stream=sys.stdout,
+) -> list[dict]:
     """Fetch every bank, diff against what's already in the tracker, and
     (unless dry_run) write new rows into the Master Job Tracker sheet plus
     a status row for every bank in the Bank Coverage Universe and Search Log
@@ -207,8 +213,47 @@ def run_update(cfg: Config, *, dry_run: bool = False, stream=sys.stdout) -> list
         print(f"\n[DRY RUN] Would have added {len(all_new)} role(s).", file=stream)
 
     _append_log(cfg.log_path, dry_run, all_new)
+    if digest_path is not None:
+        write_digest(digest_path, all_new, cfg.class_year)
     _print_update_summary(all_new, len(BANKS), len(NO_PUBLIC_API), stream)
     return all_new
+
+
+def format_digest(all_new: list[dict], class_year: str) -> str:
+    """Markdown summary of newly found openings, grouped by division, for a
+    notification (GitHub issue body, email). Empty string when nothing is new."""
+    if not all_new:
+        return ""
+    lines = [
+        f"**{len(all_new)} new entry-level opening(s)** found for the Class of {class_year}.",
+        "",
+    ]
+    by_division: dict[str, list[dict]] = {}
+    for j in all_new:
+        by_division.setdefault(j.get("division") or "Other", []).append(j)
+    for division in sorted(by_division, key=excel_io._division_sort_key):
+        lines.append(f"### {division}")
+        lines.append("")
+        for j in sorted(by_division[division], key=lambda x: x["bank"]):
+            loc = f" ({j['loc']})" if j.get("loc") else ""
+            posted = f" · {j['posted']}" if j.get("posted") else ""
+            lines.append(f"- [ ] **{j['bank']}**: [{j['title'].strip()}]({j['link']}){loc}{posted}")
+        lines.append("")
+    lines.append(
+        "Also check by hand (no public feed): "
+        + ", ".join(f"[{mb.name}]({mb.careers_url})" for mb in NO_PUBLIC_API)
+    )
+    return "\n".join(lines) + "\n"
+
+
+def write_digest(path: Path, all_new: list[dict], class_year: str) -> None:
+    """Write the digest to `path`, or remove a stale one when nothing is new,
+    so callers can use the file's existence as the 'send a notification' signal."""
+    text = format_digest(all_new, class_year)
+    if text:
+        path.write_text(text)
+    elif path.exists():
+        path.unlink()
 
 
 def _append_log(log_path: Path, dry_run: bool, all_new: list[dict], *, keep_last: int = 90) -> None:

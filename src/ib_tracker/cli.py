@@ -36,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_update.add_argument("--tracker", type=Path, default=DEFAULT_TRACKER_PATH, help="Path to the tracker .xlsx file")
     p_update.add_argument("--log", type=Path, default=DEFAULT_LOG_PATH, help="Path to the JSON run-log file")
     p_update.add_argument("--dry-run", action="store_true", help="Print findings without writing to the tracker")
+    p_update.add_argument(
+        "--digest", type=Path, default=None,
+        help="Also write a Markdown summary of new openings here (only created when something is new)",
+    )
 
     return parser
 
@@ -58,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "update":
         cfg = Config(class_year=args.class_year, tracker_path=args.tracker, log_path=args.log)
-        run_update(cfg, dry_run=args.dry_run)
+        run_update(cfg, dry_run=args.dry_run, digest_path=args.digest)
         return 0
 
     parser.print_help()

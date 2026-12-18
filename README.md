@@ -36,9 +36,15 @@ The tracker updates itself with a click, no local install required:
    summary of what's new on the run's page — so you don't even have to
    open the spreadsheet to see if anything changed.
 
-To have it run automatically instead of clicking the button, open
-`.github/workflows/update-tracker.yml` and uncomment the `schedule:` block
-(a cron trigger — e.g. every weekday morning).
+It also runs by itself every weekday morning (about 8:17am Eastern). When a
+run finds anything new, it opens a GitHub issue listing each new role with
+its apply link, and GitHub emails you about it. No passwords or API keys
+needed. To make sure the email arrives, check that **Email** is ticked
+under **Watching** at github.com → Settings → Notifications. Each role in the
+issue is a checkbox you can tick as you apply. Close the issue when you're done.
+
+GitHub only runs scheduled workflows from the repo's **default branch**, so
+this workflow file has to be on that branch for the automatic runs to fire.
 
 Everything below covers running it yourself locally, which the workflow
 above also does under the hood.
